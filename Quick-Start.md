@@ -1,5 +1,7 @@
 ## Sender
 
+The `AOOSender` is an audio output: everything you write to it is encoded (PCM by default) and sent via UDP to the receiver with the indicated IP address and port. In this example a sine wave is generated; since a generator delivers the data much faster than real time, a `Throttle` limits it to the audio rate. With a real audio source (e.g. a microphone via I2S) the throttle is not needed. The sender uses source id 1; the format is announced to the receivers with a `/start` message.
+
 ```cpp
 #include "AOO.h"
 
@@ -23,6 +25,8 @@ void loop() { copier.copy(); }
 ```
 
 ## Receiver
+
+The `AOOReceiver` is an audio source: it listens on the indicated UDP port, buffers the received data of each sender, decodes it and provides it in the output format which you define in the configuration (senders with a different format are converted). Pull the audio with a `StreamCopy` and write it to any output, e.g. I2S. The playback starts once the buffer is half full (priming), which gives time to request lost packets again. The receiver uses sink id 1, which must match the sink id the sender is sending to.
 
 ```cpp
 #include "AOO.h"
@@ -48,6 +52,8 @@ void loop() { copier.copy(); }
 
 ## Receiver with FreeRTOS Task (ESP32)
 
+The `AOOReceiverTask` is a drop-in replacement for the `AOOReceiver`: the UDP messages are received in a separate task, so that on a dual-core ESP32 the reception runs on one core while the decoding and the audio output run in `loop()` on the other core. This avoids lost packets when the loop is busy for a while. Use `setTaskConfig()` to define the stack size (at least 8192 bytes), the priority and the core of the task.
+
 ```cpp
 #include "AOO.h"
 
@@ -66,6 +72,8 @@ void loop() { copier.copy(); }
 ```
 
 ## Using Opus Codec
+
+PCM needs a lot of bandwidth (e.g. 96 KB/s for 48 kHz mono, 16 bit), Opus only about 10-20 KB/s and is more robust on WiFi. You need the [arduino-libopus](https://github.com/pschatzmann/arduino-libopus) library and on an ESP32 a bigger stack for the loop (e.g. `SET_LOOP_TASK_STACK_SIZE(30000)`).
 
 PCM is built-in. Register Opus for compressed streaming. Like the official
 aoo library we use one Opus stream per channel (multistream with separate
@@ -90,6 +98,8 @@ receiver.addDecoder("opus", []() {
 
 ## Sender Configuration
 
+Instead of just the audio format you can provide a full `AOOSenderConfig`: the sinks (id, IP address and port) to send to, the redundancy (each block is sent several times, which is the most robust protection against lost packets but multiplies the bandwidth), the maximum frame size (bigger blocks are split into several UDP packets) and the ping interval which is used to measure the round trip time.
+
 ```cpp
 AOOSender sender(1, udp);
 auto cfg = sender.defaultConfig();
@@ -104,6 +114,8 @@ sender.begin(cfg);
 ```
 
 ## Receiver Configuration
+
+The `AOOReceiverConfig` defines the output format and how the receiver deals with the network: the buffer depth (jitter buffer: more blocks give more time for resends but add latency), the adaptive resampling which compensates the clock drift between sender and receiver, the resend requests for lost packets and when a silent source is removed. The defaults work well for Opus with 20 ms frames; for small PCM blocks use a bigger `buffer_depth`.
 
 ```cpp
 AOOReceiver receiver(1, udp);
