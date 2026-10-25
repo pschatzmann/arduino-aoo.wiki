@@ -79,6 +79,7 @@ Option | Command | Description
 `-C, --codec NAME` | send | pcm or opus [pcm]
 `-b, --block N` | send | pcm: frames per block [256], opus: frame size in ms (10, 20, 40, 60) [20]
 `-R, --redundancy N` | send | send each block N times [1]
+`--packet-size N` | send | max. size of a data packet, bigger blocks are split [960], see [Packet Size and MTU](https://github.com/pschatzmann/arduino-aoo/wiki/Architecture#packet-size-and-mtu)
 `-d, --buffer-depth N` | receive | blocks to buffer [10]
 `--resend N`, `--no-adaptive`, `--task` | receive | resend requests per lost block (0 = off) [1], no adaptive resampling, receive in a separate task
 

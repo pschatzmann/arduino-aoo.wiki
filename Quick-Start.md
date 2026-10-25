@@ -98,7 +98,7 @@ receiver.addDecoder("opus", []() {
 
 ## Sender Configuration
 
-Instead of just the audio format you can provide a full `AOOSenderConfig`: the sinks (id, IP address and port) to send to, the [redundancy](https://github.com/pschatzmann/arduino-aoo/wiki/Architecture#choosing-the-error-correction), the maximum frame size (bigger blocks are split into several UDP packets) and the ping interval which is used to measure the round trip time.
+Instead of just the audio format you can provide a full `AOOSenderConfig`: the sinks (id, IP address and port) to send to, the [redundancy](https://github.com/pschatzmann/arduino-aoo/wiki/Architecture#choosing-the-error-correction), the [maximum packet size](https://github.com/pschatzmann/arduino-aoo/wiki/Architecture#packet-size-and-mtu) (bigger blocks are split into several UDP packets) and the ping interval which is used to measure the round trip time.
 
 ```cpp
 AOOSender sender(1, udp);
@@ -108,14 +108,14 @@ cfg.channels = 2;
 cfg.bits_per_sample = 16;
 cfg.sink_targets = {{1, IPAddress(192,168,1,10), 7000}};
 cfg.redundancy = 2;         // send each block twice for loss tolerance
-cfg.max_frame_size = 1400;  // split blocks larger than MTU
+cfg.max_packet_size = 960;  // split blocks: must fit the network MTU
 cfg.ping_interval_ms = 1000;
 sender.begin(cfg);
 ```
 
 ## Receiver Configuration
 
-The `AOOReceiverConfig` defines the output format and how the receiver deals with the network: the buffer depth (jitter buffer: more blocks give more time for resends but add latency), the adaptive resampling which compensates the clock drift between sender and receiver, the resend requests for lost packets and when a source is removed.
+The `AOOReceiverConfig` defines the output format and how the receiver deals with the network: the buffer depth (jitter buffer: more blocks give more time for resends but add latency), the adaptive resampling which compensates the clock drift between sender and receiver, the resend requests for lost packets, when a source is removed and when a warning is logged because a source sends no audio.
 
 ```cpp
 AOOReceiver receiver(1, udp);
@@ -131,6 +131,7 @@ cfg.recovery_max_requests = 1;   // max retries per gap, 0 = no resends
 cfg.min_quality_percent = 80;    // suppress resends below this quality
 cfg.min_source_quality = 50;     // remove sources below this quality
 cfg.stream_timeout_ms = 5000;    // remove silent sources
+cfg.no_data_warning_ms = 1000;   // warn: /start but no audio data
 cfg.output_follows_source = false;  // true: use the format of the 1st source
 receiver.begin(cfg);
 ```

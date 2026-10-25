@@ -11,6 +11,14 @@ Protocol-level message types (e.g. `AOOPingSink`) retain the original AOO termin
 
 Implements `AudioOutput`. Encodes PCM (or any registered codec), splits large blocks into multiple frames, and sends as OSC/binary messages. The sent blocks are kept to answer resend requests. For the configuration see [Sender Configuration](https://github.com/pschatzmann/arduino-aoo/wiki/Quick-Start#sender-configuration).
 
+### Packet Size and MTU
+
+A block is sent as one `/data` message if it fits into `max_packet_size` (default 960 bytes, including the message header of about 90 bytes); otherwise it is split into several frames of (almost) equal size, which the receiver reassembles. E.g. a PCM block of 256 stereo frames (1024 bytes) is sent as 2 frames of 512 bytes.
+
+Keep `max_packet_size` below the MTU of the network minus 28 bytes (IP and UDP headers): bigger packets are split into IP fragments, and the ESP32 does not reassemble them (`CONFIG_LWIP_IP4_REASSEMBLY` is disabled in the Arduino core), so they are dropped silently. The default fits an MTU of 1024 bytes and more; on a network with a smaller MTU use e.g. 512, like the official aoo library. Smaller packets mean more packets per second, which costs CPU time on the receiver.
+
+If a receiver gets the `/start` message of a source but no audio data, it logs the warning `no audio data received ... are the packets bigger than the network MTU?` after `no_data_warning_ms` and removes the source after `stream_timeout_ms`.
+
 ### Multi-Receiver Addressing
 
 A single sender can target multiple receivers:
