@@ -4,5 +4,3 @@ AoO - Audio over OSC is a message-based real-time audio streaming system using O
 - [Architecture & Features](https://github.com/pschatzmann/arduino-aoo/wiki/Architecture): classes, buffering, error correction, clock drift, protocol messages
 - [Choosing the Error Correction](https://github.com/pschatzmann/arduino-aoo/wiki/Architecture#choosing-the-error-correction): measured recommendations
 - [Desktop Build & Tests](https://github.com/pschatzmann/arduino-aoo/wiki/Desktop-Build): building with CMake, automated tests, interoperability tests with the official library
-- [Examples](https://github.com/pschatzmann/arduino-aoo/tree/main/examples)
-- [AoO V2.0 Protocol Specification](https://git.iem.at/aoo/aoo/-/blob/master/doc/aoo_protocol.md)
