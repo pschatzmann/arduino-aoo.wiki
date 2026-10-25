@@ -7,12 +7,15 @@ Platform | Network | Status
 Desktop (Linux) | sockets via the [Arduino Emulator](https://github.com/pschatzmann/Arduino-Emulator), audio via miniaudio | automated tests, interoperability tests with the official aoo library, command line tool
 ESP32-S3 | WiFi | tested on hardware: sender and receiver (PCM and Opus), against the official aoo library
 ESP32-P4 (Waveshare ESP32-P4-WIFI6) | WiFi via the ESP32-C6 co-processor (esp-hosted) | tested on hardware: receiver (PCM and Opus) with I2SCodecStream
-ESP32, ESP32-C3 | WiFi, Ethernet (`ETH.h`) | examples compile
-RP2040 (arduino-pico) | lwIP Ethernet, e.g. W5500lwIP | compiles
-STM32 (Nucleo F767ZI) | Arduino Ethernet library | compiles
-Arduino UNO R4 Minima | Arduino Ethernet library | compiles
+ESP32, ESP32-S3, ESP32-C3, ESP32-C6, ESP32-P4 | WiFi, Ethernet (`ETH.h`) | all examples compile
+ESP8266 | WiFi | sender and receiver examples compile
+RP2040 (arduino-pico): Pico W, Pico 2 W | WiFi, lwIP Ethernet (e.g. W5500lwIP) | sender and receiver examples compile
+Arduino UNO R4 WiFi | WiFiS3 | compiles with a provided `WiFiUDP` object
+Arduino UNO R4 Minima, STM32 (Nucleo F767ZI) | Arduino Ethernet library | compiles
+Arduino MKR WiFi 1010 (WiFiNINA) | WiFiNINA | not verified
+RP2040 (Arduino Mbed OS core) | - | not supported: the AudioTools I2S driver of this core does not compile
 
-"compiles" means that the sketch has been compiled, but not been tested on the hardware.
+"compiles" means that the sketch has been compiled, but not been tested on the hardware. The `AOOReceiverTask` (and its example) is only available on the ESP32 (or with FreeRTOS).
 
 ## Network
 
@@ -31,7 +34,15 @@ EthernetUDP eth_udp;
 AOOStreamUDP<EthernetUDP> udp(eth_udp, 9999);
 ```
 
-The class which is created by default is defined by `AOO_DEFAULT_UDP`: it is `WiFiUDP` on the ESP32, ESP8266, RP2040 (arduino-pico) and the desktop. On all other platforms there is no default and you need to provide a UDP object (or define `AOO_DEFAULT_UDP` before including `AOO.h`).
+The class which is created by default is defined by `AOO_DEFAULT_UDP`: it is `WiFiUDP` on the ESP32, ESP8266, RP2040 (arduino-pico) and the desktop. On all other platforms there is no default and you need to provide a UDP object (or define `AOO_DEFAULT_UDP` before including `AOO.h`), e.g. on the Arduino UNO R4 WiFi:
+
+```cpp
+#include <WiFiS3.h>
+WiFiUDP wifi_udp;
+AOOStreamUDP<WiFiUDP> udp(wifi_udp, 9999);
+```
+
+`AOOStreamUDP udp(9999)` without the template arguments needs C++17: with older compilers (e.g. the SAMD core) write `AOOStreamUDP<> udp(9999)` or indicate the UDP class.
 
 If no network is available, you can use `AOOStreamSerial`, which sends the messages over any serial connection (UART) with HDLC framing. This is limited by the baud rate (about 11 KB/s at 115200 baud), so it is only useful for low sample rates or Opus.
 
@@ -59,6 +70,10 @@ arduino-cli compile -u -p /dev/ttyACM0 \
 
 The Waveshare ESP32-P4-WIFI6 prints the log via `Serial0` (UART bridge) and can output the audio with an `I2SCodecStream out(WaveshareESP32P4WIFI6)`.
 
+## ESP8266
+
+The ESP8266 is used like the ESP32, but the WiFi is included with `#include <ESP8266WiFi.h>` (the examples do this automatically). Its `WiFiUDP::beginMulticast()` needs the interface address: this is handled by `AOOStreamUDP`. There is no `AOOReceiverTask` and with about 50 KB of free RAM you should use PCM (mono, low sample rate) and a small `buffer_depth` on the receiver.
+
 ## RP2040 (arduino-pico)
 
 The [arduino-pico](https://github.com/earlephilhower/arduino-pico) core provides WiFi (Pico W) and Ethernet (e.g. W5500lwIP, ENC28J60lwIP) via lwIP: both are used with the `WiFiUDP` class, so the default `AOOStreamUDP` works:
@@ -75,7 +90,7 @@ void setup() {
 }
 ```
 
-Don't use the Arduino Ethernet library on this core: it conflicts with the lwIP Ethernet of the core.
+Don't use the Arduino Ethernet library on this core: it conflicts with the lwIP Ethernet of the core. The `AOOReceiverTask` is not available: use the `AOOReceiver` (e.g. on the second core with `loop1()`).
 
 ## Other Platforms with Ethernet
 
