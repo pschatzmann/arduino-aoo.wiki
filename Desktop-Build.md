@@ -49,12 +49,53 @@ The build produces the following executables:
 | `regression-tests` | `examples/tests/regression-tests/` | Automated tests for defects found in code reviews |
 | `stream-test` | `examples/tests/stream-test/` | Sends or receives a sine over UDP with settings from environment variables, reports statistics |
 | `interop` | `examples/tests/interop/` | Interoperability test with the official aoo library (see below) |
+| `aoo-tool` | `tools/` | The `aoo` command line tool (see below) |
 
 Build a single target:
 
 ```bash
 make aoo-sender
 ```
+
+## Command Line Tool
+
+The `aoo` tool (`build/tools/aoo`) sends and receives audio from the command line: e.g. to test a microcontroller, to play the audio of a microcontroller on the PC or to exchange audio with the official aoo library (Pure Data, SuperCollider, the official examples).
+
+```bash
+aoo send [options]      # send audio to an AOO receiver
+aoo receive [options]   # receive audio from AOO senders
+```
+
+The input of the sender is a sine wave (`--input sine:440`), the microphone (`--input mic`), a 16 bit PCM WAV file (`--input music.wav`) or raw 16 bit PCM from stdin (`--input -`). The receiver writes to the speaker (`--output speaker`), a WAV file, a CSV file or raw 16 bit PCM to stdout (`--output -`). Generators, files and stdin are sent in real time; the receiver statistics are printed at the end (every second with `--verbose`).
+
+Option | Command | Description
+-------|---------|------------
+`-p, --port N` | both | local UDP port (send: 9998, receive: 9999)
+`-i, --id N` | both | source id (send) or sink id (receive) [1]
+`-r, --rate N`, `-c, --channels N` | both | audio format [48000, 2]
+`-t, --time SECONDS` | both | stop after the indicated time [Ctrl-C or end of the input]
+`-v, --verbose`, `--log LEVEL` | both | statistics every second, log level (error, warning, info, debug)
+`-H, --host IP`, `-P, --remote-port N`, `-s, --sink N` | send | the receiver [127.0.0.1, 9999, 1]
+`-C, --codec NAME` | send | pcm or opus [pcm]
+`-b, --block N` | send | pcm: frames per block [256], opus: frame size in ms (10, 20, 40, 60) [20]
+`-R, --redundancy N` | send | send each block N times [1]
+`-d, --buffer-depth N` | receive | blocks to buffer [10]
+`--resend N`, `--no-adaptive`, `--task` | receive | resend requests per lost block (0 = off) [1], no adaptive resampling, receive in a separate task
+
+Examples:
+
+```bash
+# play the audio of an ESP32 which sends to this PC
+./tools/aoo receive --output speaker
+# send Opus to a microcontroller with the IP 192.168.1.33
+./tools/aoo send --host 192.168.1.33 --codec opus --input music.wav
+# record 60 seconds and print the statistics every second
+./tools/aoo receive --output out.wav --time 60 --verbose
+# play with another program
+./tools/aoo receive --output - | aplay -f S16_LE -r 48000 -c 2
+```
+
+When sender and receiver run on the same PC they need different ports, e.g. `aoo receive -p 19999` and `aoo send -P 19999`.
 
 ## Automated Tests
 
