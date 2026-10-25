@@ -76,6 +76,7 @@ Option | Command | Description
 `-r, --rate N`, `-c, --channels N` | both | audio format [48000, 2]
 `-t, --time SECONDS` | both | stop after the indicated time [Ctrl-C or end of the input]
 `-v, --verbose`, `--log LEVEL` | both | statistics every second, log level (error, warning, info, debug)
+`--volume FACTOR` | both | linear volume, e.g. 0.5 halves the amplitude, values > 1 amplify (the samples are clipped) [1.0]
 `-H, --host IP`, `-P, --remote-port N`, `-s, --sink N` | send | the receiver [127.0.0.1, 9999, 1]
 `--input SOURCE` | send | `sine[:FREQUENCY]`, `mic`, an MP3, AAC or WAV file, or `-` for raw 16 bit PCM from stdin [sine:440]
 `-C, --codec NAME` | send | pcm or opus [pcm]; with Opus unsupported sample rates are resampled
@@ -95,6 +96,8 @@ Examples:
 ./tools/aoo send --host 192.168.1.33 --codec opus --input music.mp3
 # record 60 seconds and print the statistics every second
 ./tools/aoo receive --output out.wav --time 60 --verbose
+# play an MP3 file on a microcontroller with half the volume
+./tools/aoo send --host 192.168.1.33 --codec opus --volume 0.5 --input music.mp3
 # play with another program
 ./tools/aoo receive --output - | aplay -f S16_LE -r 48000 -c 2
 ```
