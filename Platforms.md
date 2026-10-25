@@ -68,7 +68,12 @@ arduino-cli compile -u -p /dev/ttyACM0 \
   examples/aoo-receiver
 ```
 
-The Waveshare ESP32-P4-WIFI6 prints the log via `Serial0` (UART bridge) and can output the audio with an `I2SCodecStream out(WaveshareESP32P4WIFI6)`.
+The Waveshare ESP32-P4-WIFI6 prints the log via `Serial0` (UART bridge) and can output the audio with an `I2SCodecStream out(WaveshareESP32P4WIFI6)`. Set the volume to about 0.5 after `out.begin()`: the ES8311 driver maps the volume 1.0 to a digital gain of +32 dB (0.5 is about 0 dB), so music is clipped into white noise, while a sine still sounds clean.
+
+```cpp
+out.begin(cfg_out);
+out.setVolume(0.5);
+```
 
 ## ESP8266
 

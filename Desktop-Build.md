@@ -31,6 +31,7 @@ If the arduino-audio-tools library is located next to this library (e.g. in the 
 
 - **arduino-audio-tools** — audio processing library and Arduino emulator
 - **arduino-libopus** — Opus codec (for the sender and receiver examples)
+- **codec-helix** — MP3 and AAC decoder for the file input of the command line tool
 - **miniaudio.h** — to play the audio on the desktop with a `MiniAudioStream` (downloaded at configure time)
 
 ## Build Targets
@@ -66,7 +67,7 @@ aoo send [options]      # send audio to an AOO receiver
 aoo receive [options]   # receive audio from AOO senders
 ```
 
-The input of the sender is a sine wave (`--input sine:440`), the microphone (`--input mic`), a 16 bit PCM WAV file (`--input music.wav`) or raw 16 bit PCM from stdin (`--input -`). The receiver writes to the speaker (`--output speaker`), a WAV file, a CSV file or raw 16 bit PCM to stdout (`--output -`). Generators, files and stdin are sent in real time; the receiver statistics are printed at the end (every second with `--verbose`).
+The input of the sender is a sine wave (`--input sine:440`), the microphone (`--input mic`), an audio file (`--input music.mp3`: MP3, AAC or WAV, the format is detected from the data and decoded with the `DecoderHelix`) or raw 16 bit PCM from stdin (`--input -`). Files are sent in their own format (converted to 16 bits): with Opus, sample rates which are not supported by Opus (8, 12, 16, 24 and 48 kHz) are resampled to the closest supported rate, e.g. 44.1 kHz to 48 kHz; the sine and the microphone use that rate directly. The receiver writes to the speaker (`--output speaker`), a WAV file, a CSV file or raw 16 bit PCM to stdout (`--output -`). Generators, files and stdin are sent in real time; the receiver statistics are printed at the end (every second with `--verbose`).
 
 Option | Command | Description
 -------|---------|------------
@@ -76,10 +77,12 @@ Option | Command | Description
 `-t, --time SECONDS` | both | stop after the indicated time [Ctrl-C or end of the input]
 `-v, --verbose`, `--log LEVEL` | both | statistics every second, log level (error, warning, info, debug)
 `-H, --host IP`, `-P, --remote-port N`, `-s, --sink N` | send | the receiver [127.0.0.1, 9999, 1]
-`-C, --codec NAME` | send | pcm or opus [pcm]
+`--input SOURCE` | send | `sine[:FREQUENCY]`, `mic`, an MP3, AAC or WAV file, or `-` for raw 16 bit PCM from stdin [sine:440]
+`-C, --codec NAME` | send | pcm or opus [pcm]; with Opus unsupported sample rates are resampled
 `-b, --block N` | send | pcm: frames per block [256], opus: frame size in ms (10, 20, 40, 60) [20]
 `-R, --redundancy N` | send | send each block N times [1]
 `--packet-size N` | send | max. size of a data packet, bigger blocks are split [960], see [Packet Size and MTU](https://github.com/pschatzmann/arduino-aoo/wiki/Architecture#packet-size-and-mtu)
+`--output TARGET` | receive | `speaker`, a WAV or CSV file, or `-` for raw 16 bit PCM to stdout [speaker]
 `-d, --buffer-depth N` | receive | blocks to buffer [10]
 `--resend N`, `--no-adaptive`, `--task` | receive | resend requests per lost block (0 = off) [1], no adaptive resampling, receive in a separate task
 
@@ -89,7 +92,7 @@ Examples:
 # play the audio of an ESP32 which sends to this PC
 ./tools/aoo receive --output speaker
 # send Opus to a microcontroller with the IP 192.168.1.33
-./tools/aoo send --host 192.168.1.33 --codec opus --input music.wav
+./tools/aoo send --host 192.168.1.33 --codec opus --input music.mp3
 # record 60 seconds and print the statistics every second
 ./tools/aoo receive --output out.wav --time 60 --verbose
 # play with another program
