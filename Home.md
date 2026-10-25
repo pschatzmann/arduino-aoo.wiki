@@ -1,4 +1,5 @@
 - [Quick Start & Examples](https://github.com/pschatzmann/arduino-aoo/wiki/Quick-Start): sender, receiver, Opus and the configuration
 - [Architecture & Features](https://github.com/pschatzmann/arduino-aoo/wiki/Architecture): classes, buffering, error correction, clock drift, protocol messages
 - [Choosing the Error Correction](https://github.com/pschatzmann/arduino-aoo/wiki/Architecture#choosing-the-error-correction): measured recommendations
+- [Platforms](https://github.com/pschatzmann/arduino-aoo/wiki/Platforms): ESP32, ESP32-P4, RP2040, Ethernet and the other platforms, network libraries
 - [Desktop Build & Tests](https://github.com/pschatzmann/arduino-aoo/wiki/Desktop-Build): building with CMake, automated tests, interoperability tests with the official library
