@@ -26,7 +26,7 @@ void loop() { copier.copy(); }
 
 ## Receiver
 
-The `AOOReceiver` is an audio source: it listens on the indicated UDP port, buffers the received data of each sender, decodes it and provides it in the output format which you define in the configuration (senders with a different format are converted). Pull the audio with a `StreamCopy` and write it to any output, e.g. I2S. The playback starts once the buffer is half full (priming), which gives time to request lost packets again. The receiver uses sink id 1, which must match the sink id the sender is sending to.
+The `AOOReceiver` is an audio source: it listens on the indicated UDP port, buffers the received data of each sender, decodes it and provides it in the output format which you define in the configuration (senders with a different format are converted). Pull the audio with a `StreamCopy` and write it to any output, e.g. I2S. The receiver uses sink id 1, which must match the sink id the sender is sending to. How the data is buffered is described in [Architecture](https://github.com/pschatzmann/arduino-aoo/wiki/Architecture#aooreceiver).
 
 ```cpp
 #include "AOO.h"
@@ -52,7 +52,7 @@ void loop() { copier.copy(); }
 
 ## Receiver with FreeRTOS Task (ESP32)
 
-The `AOOReceiverTask` is a drop-in replacement for the `AOOReceiver`: the UDP messages are received in a separate task, so that on a dual-core ESP32 the reception runs on one core while the decoding and the audio output run in `loop()` on the other core. This avoids lost packets when the loop is busy for a while. Use `setTaskConfig()` to define the stack size (at least 8192 bytes), the priority and the core of the task.
+The `AOOReceiverTask` is a drop-in replacement for the `AOOReceiver` which receives the UDP messages in a separate task ([details](https://github.com/pschatzmann/arduino-aoo/wiki/Architecture#aooreceivertask-esp32)). Use `setTaskConfig()` to define the stack size (at least 8192 bytes), the priority and the core of the task.
 
 ```cpp
 #include "AOO.h"
@@ -98,7 +98,7 @@ receiver.addDecoder("opus", []() {
 
 ## Sender Configuration
 
-Instead of just the audio format you can provide a full `AOOSenderConfig`: the sinks (id, IP address and port) to send to, the redundancy (each block is sent several times, which is the most robust protection against lost packets but multiplies the bandwidth), the maximum frame size (bigger blocks are split into several UDP packets) and the ping interval which is used to measure the round trip time.
+Instead of just the audio format you can provide a full `AOOSenderConfig`: the sinks (id, IP address and port) to send to, the [redundancy](https://github.com/pschatzmann/arduino-aoo/wiki/Architecture#choosing-the-error-correction), the maximum frame size (bigger blocks are split into several UDP packets) and the ping interval which is used to measure the round trip time.
 
 ```cpp
 AOOSender sender(1, udp);
@@ -115,7 +115,7 @@ sender.begin(cfg);
 
 ## Receiver Configuration
 
-The `AOOReceiverConfig` defines the output format and how the receiver deals with the network: the buffer depth (jitter buffer: more blocks give more time for resends but add latency), the adaptive resampling which compensates the clock drift between sender and receiver, the resend requests for lost packets and when a silent source is removed. The defaults work well for Opus with 20 ms frames; for small PCM blocks use a bigger `buffer_depth`.
+The `AOOReceiverConfig` defines the output format and how the receiver deals with the network: the buffer depth (jitter buffer: more blocks give more time for resends but add latency), the adaptive resampling which compensates the clock drift between sender and receiver, the resend requests for lost packets and when a source is removed.
 
 ```cpp
 AOOReceiver receiver(1, udp);
@@ -129,9 +129,10 @@ cfg.max_resample_percent = 0.5;  // max. playback rate adjustment
 cfg.recovery_wait_ms = 10;       // resend request timing
 cfg.recovery_max_requests = 1;   // max retries per gap, 0 = no resends
 cfg.min_quality_percent = 80;    // suppress resends below this quality
+cfg.min_source_quality = 50;     // remove sources below this quality
 cfg.stream_timeout_ms = 5000;    // remove silent sources
 cfg.output_follows_source = false;  // true: use the format of the 1st source
 receiver.begin(cfg);
 ```
 
-See [Choosing the Error Correction](https://github.com/pschatzmann/arduino-aoo/wiki/Architecture#choosing-the-error-correction) for measured recommendations.
+See [Choosing the Error Correction](https://github.com/pschatzmann/arduino-aoo/wiki/Architecture#choosing-the-error-correction) for the recommended settings.

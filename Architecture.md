@@ -9,22 +9,7 @@ Protocol-level message types (e.g. `AOOPingSink`) retain the original AOO termin
 
 ## AOOSender
 
-Implements `AudioOutput`. Encodes PCM (or any registered codec), splits large blocks into multiple frames, and sends as OSC/binary messages.
-
-### Configuration
-
-```cpp
-AOOSender sender(1, udp);
-auto cfg = sender.defaultConfig();
-cfg.sample_rate = 44100;
-cfg.channels = 2;
-cfg.bits_per_sample = 16;
-cfg.sink_targets = {{1, IPAddress(192,168,1,10), 7000}};
-cfg.redundancy = 2;         // send each block twice
-cfg.max_frame_size = 1400;  // split blocks larger than this
-cfg.ping_interval_ms = 1000;
-sender.begin(cfg);
-```
+Implements `AudioOutput`. Encodes PCM (or any registered codec), splits large blocks into multiple frames, and sends as OSC/binary messages. The sent blocks are kept to answer resend requests. For the configuration see [Sender Configuration](https://github.com/pschatzmann/arduino-aoo/wiki/Quick-Start#sender-configuration).
 
 ### Multi-Receiver Addressing
 
@@ -37,21 +22,11 @@ cfg.sink_targets = {
 };
 ```
 
-Receivers that send `AOOInvite` are automatically added with their IP resolved from the incoming packet.
-
-### Redundancy
-
-Each audio block can be sent multiple times to tolerate packet loss:
-
-```cpp
-cfg.redundancy = 2;  // send each block twice
-```
-
-The receiver deduplicates via sequence number.
+Receivers that send `AOOInvite` or a `/start` request are automatically added with their IP resolved from the incoming packet.
 
 ## AOOReceiver
 
-Implements `AudioStream` with pull-based `readBytes()`. Receives encoded data, buffers it per source, and decodes on demand.
+Implements `AudioStream` with pull-based `readBytes()`. Receives encoded data, buffers it per source, and decodes on demand. For the configuration see [Receiver Configuration](https://github.com/pschatzmann/arduino-aoo/wiki/Quick-Start#receiver-configuration).
 
 ### Architecture
 
@@ -61,24 +36,6 @@ Each remote source gets its own processing pipeline:
 UDP → AOOMessageHandler → store encoded data in IndexedRingBuffer
                                     ↓
 readBytes() → InputMixer ← [per source: BufferView → Decoder → FormatConverter]
-```
-
-### Configuration
-
-```cpp
-AOOReceiver receiver(1, udp);
-auto cfg = receiver.defaultConfig();
-cfg.sample_rate = 48000;
-cfg.channels = 2;
-cfg.bits_per_sample = 16;
-cfg.buffer_depth = 10;           // encoded segments to buffer
-cfg.adaptive_resampling = true;  // compensate clock drift
-cfg.recovery_wait_ms = 10;       // resend request timing
-cfg.recovery_max_requests = 1;   // max retries per gap
-cfg.min_quality_percent = 80.0;  // suppress resends below this
-cfg.min_source_quality = 50.0;   // drop sources below this
-cfg.stream_timeout_ms = 5000;    // remove silent sources
-receiver.begin(cfg);
 ```
 
 ### Buffer and Priming
@@ -121,11 +78,10 @@ Measured with a 440 Hz sine (48 kHz mono): sender and receiver on the desktop wi
 
 Recommendations:
 
-- **Resend requests** (`recovery_max_requests` = 1, default) cost almost no bandwidth and work well when the buffer delay `(buffer_depth / 2) × block_time` is clearly larger than `recovery_wait_ms` + round trip time: e.g. Opus with 20 ms frames and the default `buffer_depth` of 10 (100 ms). With small PCM blocks (256 frames at 48 kHz = 5.3 ms, i.e. 27 ms delay with `buffer_depth` 10) the resent packets arrive too late: use `buffer_depth` = 20 or more (gaps at 5% loss and 20 ms jitter: 282 ms -> 107 ms), or bigger blocks.
-- **Redundancy** (`redundancy` = 2 on the sender) is the most robust against random loss, but doubles the bandwidth: use it with Opus, or with PCM at low sample rates.
+- **Resend requests** (`recovery_max_requests` = 1, default) cost almost no bandwidth and work well when the priming delay (see above) is clearly larger than `recovery_wait_ms` + round trip time: e.g. Opus with 20 ms frames and the default `buffer_depth` of 10 (100 ms). With small PCM blocks (256 frames at 48 kHz = 5.3 ms, i.e. 27 ms delay with `buffer_depth` 10) the resent packets arrive too late: use `buffer_depth` = 20 or more (gaps at 5% loss and 20 ms jitter: 282 ms -> 107 ms), or bigger blocks.
+- **Redundancy** (`redundancy` = 2 on the sender: each block is sent twice, the receiver ignores the duplicates) is the most robust against random loss, but doubles the bandwidth: use it with Opus, or with PCM at low sample rates.
 - **Both together** give the best result on lossy links.
 - On WiFi (ESP32-S3 receiving 48 kHz PCM or Opus for 60 s) 97-99.9% of the packets arrived: losses typically come in bursts of up to about a second, which none of the methods can fully cover; a bigger `buffer_depth` only helps against jitter. Opus needs much less bandwidth and was the most robust choice.
-- **Clock drift**: `adaptive_resampling` adjusts the playback rate by up to `max_resample_percent` (default 0.5%) to keep the buffer half full.
 - **Output speed**: the receiver is pulled by its output. An output which is slower than real time (e.g. a CSV output on a microcontroller at 48 kHz) makes the buffer overrun, which looks like packet loss: use a low sample rate for the CSV output or the `receiver-stats` test sketch to measure the reception.
 
 ## AOOReceiverTask (ESP32)
@@ -135,13 +91,7 @@ Subclass of `AOOReceiver` that processes UDP messages in a separate FreeRTOS tas
 - **Core 0**: FreeRTOS task continuously reads UDP, parses messages, stores encoded data
 - **Core 1**: Audio thread pulls decoded data via `readBytes()`
 
-A mutex protects each source's encoded buffer, a recursive mutex the list of sources and the mixer. The task needs a stack of 8192 bytes (default). `end()` stops the task in a state where it does not hold a lock, so the receiver can be started again.
-
-```cpp
-AOOReceiverTask receiver(1, udp);
-receiver.setTaskConfig(8192, 1, 0);  // stack, priority, core
-receiver.begin();
-```
+A mutex protects each source's encoded buffer, a recursive mutex the list of sources and the mixer. The task needs a stack of 8192 bytes (default). `end()` stops the task in a state where it does not hold a lock, so the receiver can be started again. See [Receiver with FreeRTOS Task](https://github.com/pschatzmann/arduino-aoo/wiki/Quick-Start#receiver-with-freertos-task-esp32) for an example.
 
 ## AOOMessageHandler
 

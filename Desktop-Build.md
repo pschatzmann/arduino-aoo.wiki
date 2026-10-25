@@ -31,7 +31,7 @@ If the arduino-audio-tools library is located next to this library (e.g. in the 
 
 - **arduino-audio-tools** — audio processing library and Arduino emulator
 - **arduino-libopus** — Opus codec (for the sender and receiver examples)
-- **miniaudio.h** — audio I/O for the receiver example (downloaded at configure time)
+- **miniaudio.h** — to play the audio on the desktop with a `MiniAudioStream` (downloaded at configure time)
 
 ## Build Targets
 
@@ -107,5 +107,3 @@ After building, run the examples from the build directory:
 ./examples/aoo-sender/aoo-sender
 ./examples/aoo-receiver/aoo-receiver
 ```
-
-The sender and receiver communicate over UDP and are compatible with the [official AoO library](https://git.iem.at/aoo/aoo).
